@@ -47,6 +47,12 @@ describe("portable reports", () => {
     expect(() => validateSuiteReport(report)).toThrow("preview must be a string");
   });
 
+  it("refuses a saved pass that exercised no inputs", () => {
+    const report = JSON.parse(passing);
+    report.cases[0].numRuns = 0;
+    expect(() => validateSuiteReport(report)).toThrow("numRuns");
+  });
+
   it("rejects deeply nested values before the renderer or exporter can overflow", () => {
     const report = JSON.parse(failure);
     let value: unknown = 0;

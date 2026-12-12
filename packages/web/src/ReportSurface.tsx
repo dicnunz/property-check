@@ -39,7 +39,7 @@ export function ReportSurface({ session, busy, onReplay }: {
     </div>
     <dl className="metrics">
       <Metric label="Seed" value={String(entry.seed)} />
-      <Metric label={failed ? "Runs before failure" : "Sampled runs"} value={String(entry.numRuns)} />
+      <Metric label={failed ? "Failed on run" : "Sampled runs"} value={String(entry.numRuns)} />
       <Metric label={failed ? "Accepted shrinks" : "Sampling budget"} value={String(failed ? entry.numShrinks : entry.requestedRuns ?? entry.numRuns)} />
       <Metric label={failed ? "Shrink path" : "Result"} value={failed ? entry.counterexamplePath ?? "Unavailable" : "Property holds"} />
     </dl>

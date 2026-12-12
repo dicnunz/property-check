@@ -1,5 +1,21 @@
 import { describe, expect, it } from "vitest";
-import { buildGenericReproductionSnippet } from "./format.js";
+import { asDisplayValue, buildGenericReproductionSnippet } from "./format.js";
+
+describe("saved counterexamples", () => {
+  it("keeps special numbers distinct from JSON null and zero", () => {
+    const value = asDisplayValue([NaN, Infinity, -Infinity, -0, null, 0]);
+    const expected = ["[NaN]", "[Infinity]", "[-Infinity]", "[-0]", null, 0];
+    expect(JSON.parse(JSON.stringify(value)).json).toEqual(expected);
+    expect(JSON.parse(value.preview)).toEqual(expected);
+  });
+
+  it("marks cycles through arrays but preserves repeated, non-recursive values", () => {
+    const shared = { n: 1 };
+    const cycle: unknown[] = [];
+    cycle.push(cycle);
+    expect(asDisplayValue([shared, shared, cycle]).json).toEqual([{ n: 1 }, { n: 1 }, ["[Circular]"]]);
+  });
+});
 
 function evaluateSnippet(args: readonly unknown[], functionName = "identity") {
   const snippet = buildGenericReproductionSnippet({ modulePath: "target.ts", functionName, args });

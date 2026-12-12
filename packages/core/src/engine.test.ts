@@ -2,6 +2,51 @@ import { describe, expect, it } from "vitest";
 import { defineProperties, fc, runPropertySuite } from "./index.js";
 
 describe("runPropertySuite", () => {
+  const identity = {
+    id: "identity",
+    label: "Identity preserves values",
+    functionName: "identity",
+    arbitrary: fc.integer(),
+    renderInvariant: () => "The result equals the input",
+    getArgs: (input: number) => [input],
+    run: () => ({ pass: false, expected: 1, actual: 0 })
+  };
+  const target = { identity: (value: number) => value };
+  const options = { modulePath: "./identity.js", propertiesPath: "./identity.properties.js", seed: -42 };
+
+  it.each([0, -1, 1.25, NaN, Infinity])("rejects %s runs before reporting a pass", (numRuns) => {
+    expect(() => runPropertySuite(target, { title: "Identity", properties: [identity] }, {
+      ...options, numRuns
+    })).toThrow(/positive integer/i);
+  });
+
+  it("keeps discarded candidates out of the counterexample", () => {
+    const property = {
+      ...identity, examples: [0, 1],
+      run: ({ input }: { input: number }) => {
+        fc.pre(input !== 0);
+        return { pass: true, expected: input, actual: input };
+      }
+    };
+    const report = runPropertySuite(target, { title: "Identity", properties: [property] }, { ...options, numRuns: 1 });
+    expect(report.cases[0]?.status).toBe("pass");
+    expect(report.cases[0]?.searchTrace.map((step) => step.status)).toEqual(["skipped", "success"]);
+    expect(report.cases[0]?.shrinkTrace).toEqual([]);
+  });
+
+  it("explains an exhausted precondition instead of inventing a failing input", () => {
+    const property = { ...identity, run: () => { fc.pre(false); return identity.run(); } };
+    expect(() => runPropertySuite(target, { title: "Identity", properties: [property] }, {
+      ...options, numRuns: 1
+    })).toThrow(/identity.*discard/i);
+  });
+
+  it("reports argument preparation errors without attributing them to the target", () => {
+    const property = { ...identity, getArgs: () => { throw new Error("invalid tuple"); } };
+    expect(() => runPropertySuite(target, { title: "Identity", properties: [property] }, options))
+      .toThrow(/identity.*invalid tuple/i);
+  });
+
   it("captures a failing minimal counterexample with rerun metadata", () => {
     const targetModule = {
       chunk(values: number[], size: number): number[][] {
@@ -67,7 +112,9 @@ describe("runPropertySuite", () => {
     expect(replay.status).toBe("fail");
     expect(replay.failingInput).toEqual(original.failingInput);
     expect(replay.actual).toEqual(original.actual);
-    expect(report.cases[0]?.shrinkTrace.length).toBeGreaterThan(0);
+    expect(original.shrinkTrace).toHaveLength(original.numShrinks + 1);
+    expect(original.shrinkTrace[0]?.label).toBe("Initial failure");
+    expect(original.shrinkTrace.at(-1)?.label).toBe("Minimal counterexample");
   });
 
   it("records passing cases cleanly", () => {

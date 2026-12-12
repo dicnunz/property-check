@@ -7,6 +7,7 @@ import { renderMarkdownReport } from "@counterexample-studio/core";
 import { exampleCatalog, findExample } from "@counterexample-studio/examples";
 import type { SuiteRunReport } from "@counterexample-studio/core";
 import { reportHasFailures } from "./report-status.js";
+import { normalizeSeedArgs, parseCliSampling } from "./request-validation.js";
 import { runRuntimeWorker } from "./runtime-client.js";
 import { startStudioServer } from "./server.js";
 
@@ -89,6 +90,7 @@ async function writeReports(report: SuiteRunReport, options: Pick<RunOptions, "j
 }
 
 async function runWithOptions(values: RunOptions): Promise<SuiteRunReport> {
+  const { seed, numRuns } = parseCliSampling(values);
   if (values.example) {
     const example = findExample(values.example);
     return runRuntimeWorker({
@@ -96,8 +98,8 @@ async function runWithOptions(values: RunOptions): Promise<SuiteRunReport> {
       propertiesPath: example.propertiesPath,
       exportName: example.exportName,
       ...(values.case !== undefined ? { caseId: values.case } : {}),
-      seed: parseNumber(values.seed) ?? example.defaultSeed,
-      numRuns: parseNumber(values.runs) ?? example.defaultRuns,
+      seed: seed ?? example.defaultSeed,
+      numRuns: numRuns ?? example.defaultRuns,
       ...(values.path !== undefined ? { path: values.path } : {})
     });
   }
@@ -107,16 +109,13 @@ async function runWithOptions(values: RunOptions): Promise<SuiteRunReport> {
   if (!modulePath || !propertiesPath) {
     throw new Error("`run` and `report` require either --example or both --module and --properties");
   }
-  const parsedSeed = parseNumber(values.seed);
-  const parsedRuns = parseNumber(values.runs);
-
   return runRuntimeWorker({
     modulePath,
     propertiesPath,
     ...(values.export !== undefined ? { exportName: values.export } : {}),
     ...(values.case !== undefined ? { caseId: values.case } : {}),
-    ...(parsedSeed !== undefined ? { seed: parsedSeed } : {}),
-    ...(parsedRuns !== undefined ? { numRuns: parsedRuns } : {}),
+    ...(seed !== undefined ? { seed } : {}),
+    ...(numRuns !== undefined ? { numRuns } : {}),
     ...(values.path !== undefined ? { path: values.path } : {})
   });
 }
@@ -229,12 +228,13 @@ async function handleExample(args: readonly string[]): Promise<void> {
       }
     });
     const example = findExample(maybeId);
+    const { seed, numRuns } = parseCliSampling(values);
     const report = await runRuntimeWorker({
       modulePath: example.modulePath,
       propertiesPath: example.propertiesPath,
       exportName: example.exportName,
-      seed: parseNumber(values.seed) ?? example.defaultSeed,
-      numRuns: parseNumber(values.runs) ?? example.defaultRuns
+      seed: seed ?? example.defaultSeed,
+      numRuns: numRuns ?? example.defaultRuns
     });
     printRunSummary(report);
     if (reportHasFailures(report)) {
@@ -262,7 +262,7 @@ async function handleUi(args: readonly string[]): Promise<void> {
 }
 
 async function main() {
-  const [command, ...rest] = process.argv.slice(2);
+  const [command, ...rest] = normalizeSeedArgs(process.argv.slice(2));
 
   switch (command) {
     case "run":

@@ -18,6 +18,37 @@ function integer(value: unknown, label: string, min: number, max: number): numbe
   return value;
 }
 
+// Reports use "--seed -42". Node's parseArgs expects "--seed=-42" for a
+// negative value, so accept both spellings, including previously saved runs.
+export function normalizeSeedArgs(args: readonly string[]): string[] {
+  const result: string[] = [];
+  for (let i = 0; i < args.length; i++) {
+    const arg = args[i]!;
+    const next = args[i + 1];
+    if (arg === "--seed" && next && /^-\d+$/.test(next)) {
+      result.push(`--seed=${next}`);
+      i++;
+    } else {
+      result.push(arg);
+    }
+  }
+  return result;
+}
+
+export function parseCliSampling(values: { seed?: string | undefined; runs?: string | undefined }) {
+  function decimal(value: string | undefined, flag: string) {
+    if (value === undefined) return undefined;
+    if (!/^-?\d+$/.test(value)) throw new RequestError(`${flag} requires a whole number.`);
+    return Number(value);
+  }
+  const seed = integer(decimal(values.seed, "--seed"), "--seed", -2147483648, 2147483647);
+  const numRuns = decimal(values.runs, "--runs");
+  if (numRuns !== undefined && (!Number.isSafeInteger(numRuns) || numRuns < 1)) {
+    throw new RequestError("--runs requires a positive integer.");
+  }
+  return { seed, numRuns };
+}
+
 export function parseLocalRunRequest(value: unknown): RuntimeWorkerRequest {
   const body = object(value);
   const seed = integer(body.seed, "Seed", -2147483648, 2147483647);

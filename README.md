@@ -4,9 +4,18 @@ Find and shrink failing inputs for pure synchronous JavaScript and TypeScript fu
 
 [Saved report](https://dicnunz.github.io/demos/counterexample/) · [Report JSON](https://dicnunz.github.io/demos/counterexample/report.json)
 
-[![Counterexample and shrink trace](assets/screenshots/saved-report.jpg)](https://dicnunz.github.io/demos/counterexample/)
+The [chunk example](packages/examples/src/modules/chunk-buggy.ts) drops a final
+incomplete group. Splitting a list into pairs and flattening the result should
+recover every value. Starting from the supplied example, `fast-check` reduced
+the failure twice.
 
-The hosted page displays a saved run. Executing tests requires the local CLI or web app.
+| Step | Input | Flattened output |
+| --- | --- | --- |
+| Initial failure | `[1, 2, 3]` | `[1, 2]` |
+| First shrink | `[3]` | `[]` |
+| Minimal counterexample | `[0]` | `[]` |
+
+The hosted report shows this saved run. Run tests locally with the CLI or web app.
 
 ## Run
 
@@ -21,7 +30,8 @@ npm run studio -- ui --open
 
 The web app opens at [127.0.0.1:4173](http://127.0.0.1:4173). Package imports and the CLI retain the `counterexample-studio` name.
 
-The chunk example checks that flattening the result recovers the input list. Shrinking reduces its failure to `values = [0]`, `size = 2`: the buggy implementation returns `[]`. The paired `chunk-fixed` example passes with the same seed.
+The buggy example exits with status 1 when it finds the failure. The
+[fixed version](packages/examples/src/modules/chunk-fixed.ts) passes with the same seed.
 
 ```bash
 npm run studio -- example run chunk-fixed

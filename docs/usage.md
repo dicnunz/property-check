@@ -50,7 +50,12 @@ npm run studio -- run \
   --runs 200
 ```
 
-`--export` overrides the target export. Add `--path` from a saved failure to replay its shrink path. `report` accepts the same target and property files and writes JSON and Markdown with `--out-dir reports`.
+`--runs` must be a positive integer. Seeds are signed 32-bit integers. Both
+`--seed -42` and `--seed=-42` work. Use the saved seed, case ID and `--path`
+to replay a failure. A run that exhausts its allowed skips with `fc.pre`
+reports an error. Narrow the generator to produce more eligible inputs.
+
+`--export` overrides the target export. `report` accepts the same target and property files and writes JSON and Markdown with `--out-dir reports`.
 
 ## Reports
 

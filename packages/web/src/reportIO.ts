@@ -87,7 +87,7 @@ export function validateSuiteReport(value: unknown): SuiteRunReport {
     ids.add(entry.id as string);
     if (entry.status !== "pass" && entry.status !== "fail") invalid(`${path}.status`, "pass or fail");
     integer(entry.seed, `${path}.seed`, -2147483648, 2147483647);
-    integer(entry.numRuns, `${path}.numRuns`);
+    integer(entry.numRuns, `${path}.numRuns`, entry.status === "pass" ? 1 : 0);
     integer(entry.numShrinks, `${path}.numShrinks`);
     if (entry.requestedRuns !== undefined) integer(entry.requestedRuns, `${path}.requestedRuns`, 1);
     if (entry.counterexamplePath !== null && (typeof entry.counterexamplePath !== "string" || !/^\d+(?::\d+)*$/.test(entry.counterexamplePath))) invalid(`${path}.counterexamplePath`, "a colon-separated numeric path or null");

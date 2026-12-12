@@ -3,7 +3,7 @@
   "description": "Flattening chunk output should reproduce the original list without dropping the tail.",
   "modulePath": "./packages/examples/dist/modules/chunk-buggy.js",
   "propertiesPath": "./packages/examples/dist/properties/chunk.properties.js",
-  "generatedAt": "2026-09-09T23:19:33.656Z",
+  "generatedAt": "2026-12-12T18:25:08.319Z",
   "cases": [
     {
       "id": "chunk-preserves-values",
@@ -60,7 +60,7 @@
       "shrinkTrace": [
         {
           "step": 0,
-          "label": "Shrunk failing case",
+          "label": "Initial failure",
           "input": {
             "json": {
               "values": [

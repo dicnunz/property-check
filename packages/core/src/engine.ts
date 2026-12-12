@@ -11,6 +11,7 @@ import type {
   SuiteRunReport
 } from "./contracts.js";
 import { asDisplayValue, buildGenericReproductionSnippet, buildRerunCommand } from "./format.js";
+import { CounterexampleStudioUsageError } from "./errors.js";
 
 interface FailureSnapshot {
   readonly input: unknown;
@@ -69,7 +70,7 @@ function buildSearchTrace(tree: readonly { readonly status: number; readonly val
 function buildShrinkTrace(failures: readonly FailureSnapshot[]): ShrinkTraceStep[] {
   return failures.map((failure, index) => ({
     step: index,
-    label: index === failures.length - 1 ? "Minimal counterexample" : "Shrunk failing case",
+    label: index === failures.length - 1 ? "Minimal counterexample" : index === 0 ? "Initial failure" : "Shrunk failing case",
     input: asDisplayValue(failure.input),
     arguments: failure.args.map((arg) => asDisplayValue(arg)),
     expected: {
@@ -99,6 +100,10 @@ export function runPropertySuite<TModule extends Record<string, unknown>>(
   suite: PropertySuite<TModule>,
   options: RunSuiteOptions
 ): SuiteRunReport {
+  const numRuns = options.numRuns ?? 100;
+  if (!Number.isSafeInteger(numRuns) || numRuns < 1) {
+    throw new CounterexampleStudioUsageError("The number of runs must be a positive integer.");
+  }
   const selectedProperties = options.caseId
     ? suite.properties.filter((property) => property.id === options.caseId)
     : suite.properties;
@@ -112,7 +117,14 @@ export function runPropertySuite<TModule extends Record<string, unknown>>(
     const failures: FailureSnapshot[] = [];
 
     const property = fc.property(definition.arbitrary, (input) => {
-      const args = definition.getArgs(input);
+      let args: readonly unknown[];
+      try {
+        args = definition.getArgs(input);
+      } catch (error) {
+        if (fc.PreconditionFailure.isFailure(error)) throw error;
+        const message = error instanceof Error ? error.message : String(error);
+        throw new CounterexampleStudioUsageError(`Could not prepare arguments for "${definition.id}": ${message}`);
+      }
       const context: PropertyRunContext<TModule, unknown, unknown> = {
         module: targetModule,
         fn,
@@ -128,6 +140,7 @@ export function runPropertySuite<TModule extends Record<string, unknown>>(
           throw new Error("Async results are not supported in v1");
         }
       } catch (error) {
+        if (fc.PreconditionFailure.isFailure(error)) throw error;
         check = buildFailureCheck(error);
       }
 
@@ -139,7 +152,7 @@ export function runPropertySuite<TModule extends Record<string, unknown>>(
     });
 
     const fcParameters: fc.Parameters<[unknown]> = {
-      numRuns: options.numRuns ?? 100,
+      numRuns,
       verbose: fc.VerbosityLevel.VeryVerbose
     };
     if (options.seed !== undefined) {
@@ -153,6 +166,19 @@ export function runPropertySuite<TModule extends Record<string, unknown>>(
     }
 
     const runDetails = fc.check(property, fcParameters);
+    if (runDetails.errorInstance instanceof CounterexampleStudioUsageError) {
+      throw runDetails.errorInstance;
+    }
+    if (runDetails.failed && runDetails.counterexample === null) {
+      throw new CounterexampleStudioUsageError(
+        `Property "${definition.id}" discarded ${runDetails.numSkips} inputs. Check its generator and preconditions.`
+      );
+    }
+    if (runDetails.numRuns === 0) {
+      throw new CounterexampleStudioUsageError(
+        `Property "${definition.id}" exercised no inputs. Check the seed and shrink path.`
+      );
+    }
 
     const finalFailure = failures[failures.length - 1];
     const invariantSource = (runDetails.counterexample?.[0] ?? definition.examples?.[0] ?? null) as unknown;
@@ -167,7 +193,7 @@ export function runPropertySuite<TModule extends Record<string, unknown>>(
       status: runDetails.failed ? "fail" : "pass",
       seed: runDetails.seed,
       numRuns: runDetails.numRuns,
-      requestedRuns: fcParameters.numRuns ?? 100,
+      requestedRuns: numRuns,
       numShrinks: runDetails.numShrinks,
       counterexamplePath: runDetails.counterexamplePath,
       modulePath: options.modulePath,

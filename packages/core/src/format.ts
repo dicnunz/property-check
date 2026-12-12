@@ -12,6 +12,11 @@ export function toJsonSafe(value: unknown, seen = new WeakSet<object>()): unknow
   if (value === null) {
     return null;
   }
+  if (typeof value === "number") {
+    if (Object.is(value, -0)) return "[-0]";
+    if (!Number.isFinite(value)) return `[${value}]`;
+    return value;
+  }
   if (typeof value === "bigint") {
     return `${value.toString()}n`;
   }
@@ -27,17 +32,16 @@ export function toJsonSafe(value: unknown, seen = new WeakSet<object>()): unknow
   if (value instanceof Error) {
     return normalizeError(value);
   }
-  if (Array.isArray(value)) {
-    return value.map((item) => toJsonSafe(item, seen));
-  }
   if (typeof value === "object") {
     if (seen.has(value)) {
       return "[Circular]";
     }
     seen.add(value);
-    return Object.fromEntries(
-      Object.entries(value).map(([key, entry]) => [key, toJsonSafe(entry, seen)])
-    );
+    const safe = Array.isArray(value)
+      ? value.map((item) => toJsonSafe(item, seen))
+      : Object.fromEntries(Object.entries(value).map(([key, entry]) => [key, toJsonSafe(entry, seen)]));
+    seen.delete(value);
+    return safe;
   }
   return value;
 }
